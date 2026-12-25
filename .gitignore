@@ -1,0 +1,13 @@
+# Kunci penanda tangan APK jangan pernah masuk repo
+*.jks
+*.keystore
+*.idsig
+*.apk
+build/
+build-rakit/
+.gradle/
+local.properties
+.idea/
+*.iml
+node_modules/
+__pycache__/
