@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nama">Jatah</string>
-    <color name="latar">#EEF1F5</color>
+    <color name="latar">#E4F1EA</color>
     <color name="ikon_latar">#17704F</color>
     <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/latar</item>

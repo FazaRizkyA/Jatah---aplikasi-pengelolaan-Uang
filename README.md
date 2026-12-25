@@ -18,16 +18,21 @@ Semua data disimpan di HP. Aplikasi tidak meminta izin internet.
 | `app/src/main/assets/logika.js` | Aturan hitung: jatah, periode, streak |
 | `app/src/main/assets/data.js` | Skema dan semua SQL |
 | `app/src/main/assets/app.js`, `app.css`, `gambar.js` | Layar, gaya, pixel art, ikon |
+| `app/src/main/assets/kertas.webp` | Tekstur kertas, dibuat oleh `uji/buat-kertas.py` |
 | `app/src/main/java/id/jatah/app/` | WebView, SQLite, pengingat, kunci, berkas |
 | `uji/` | Uji logika dan uji layar |
 
 Tampilannya HTML di dalam WebView, sedangkan penyimpanan dan fitur HP memakai Java bawaan Android tanpa pustaka tambahan.
 
+## Tampilan
+
+Uang, struk, dan lanskap karakter terbuat dari kertas; panel, tombol, dan navigasi dari kaca buram. Warna seluruh aplikasi mengikuti pecahan rupiah terbesar yang masih aman dibelanjakan. Animasi berkurang otomatis kalau pengguna mematikan animasi di HP.
+
 ## Membuat APK
 
 **Android Studio:** buka folder ini, tunggu sinkronisasi, lalu Run. Berkas Gradle ini belum pernah dijalankan, jadi versinya mungkin perlu disesuaikan.
 
-**Tanpa Android Studio (Ubuntu 24.04):** ini cara APK 1.0.0 dibuat.
+**Tanpa Android Studio (Ubuntu 24.04):** ini cara APK rilis dibuat.
 
 ```sh
 sudo apt install openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23

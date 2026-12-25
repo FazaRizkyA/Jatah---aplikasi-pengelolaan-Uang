@@ -10,7 +10,7 @@ bilah(...a){__.bilah=a},gelap(){return __.gelap},versi(){return '1.0.0'},simpanB
 pengingat(){return JSON.stringify(__.ingat)},aturPengingat(a,j){__.ingat={aktif:a,jam:j}},terkunci(){return __.kunci},aturKunci(a){__.kunci=a;return true}};App.mulai()}'''
 def periksa(p,nama):
     r=p.evaluate('''()=>{const o=[];const W=innerWidth;if(document.documentElement.scrollWidth>W)o.push('geser samping');
-    document.querySelectorAll('#app *, #lembar *, #kabar *').forEach(e=>{const s=getComputedStyle(e),b=e.getBoundingClientRect();if(!b.width||s.opacity==='0')return;
+    document.querySelectorAll('#app *, #lembar *, #kabar *').forEach(e=>{if(e.closest('.panggung svg')||e.closest('.pergi')||e.matches('.lbr i, .muka'))return;if(e.matches('.lbr > div')){const q=e.querySelector('b');if(q.offsetWidth+18>e.clientWidth)o.push('angka uang terpotong: '+q.textContent);return}const s=getComputedStyle(e),b=e.getBoundingClientRect();if(!b.width||s.opacity==='0')return;
     if(b.right>W+1||b.left<-1)o.push('keluar layar: '+e.tagName+' '+e.textContent.slice(0,30));
     if(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&s.overflowX!=='visible'&&!['INPUT','SELECT'].includes(e.tagName)&&s.display!=='inline')o.push('terpotong: '+e.className+' '+e.textContent.slice(0,30));
     if(e.tagName==='BUTTON'&&e.scrollWidth>e.clientWidth+1)o.push('teks tombol lewat: '+e.textContent.slice(0,20));
@@ -28,7 +28,7 @@ def main():
           s=open(r.request.url.replace('file://','')).read();s=re.sub(r'(font-size:\s*|--uk[:,]\s*|font: 400 )(\d+)px',lambda m:m[1]+str(round(int(m[2])*1.3,1))+'px',s);r.fulfill(body=s,content_type='text/css' if r.request.url.endswith('css') else 'text/javascript')
         p.route('**/app.css',besar);p.route('**/app.js',besar)
       def tgl(y,m,d,hh=10): p.clock.set_fixed_time(datetime.datetime(y,m,d,hh-7 if hh>=7 else 0,tzinfo=datetime.timezone.utc))
-      def foto(n): p.wait_for_timeout(280);periksa(p,tag+' '+n);p.screenshot(path=f'{OUT}/{tag}-{n}.png')
+      def foto(n): p.wait_for_timeout(1150);periksa(p,tag+' '+n);p.screenshot(path=f'{OUT}/{tag}-{n}.png')
       klik=lambda s:p.locator(s).first.click()
       def catat(a,kat,cat='',dompet=None,hari=None):
         klik('nav .plus')
@@ -38,7 +38,9 @@ def main():
         if hari: p.evaluate("v=>{const e=document.querySelector('#tanggal');e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))}",hari)
         if cat: p.fill('#catatan',cat);p.locator('#catatan').blur()
         klik('#simpan')
-      teks=lambda s:p.locator(s).first.inner_text()
+      def teks(s):
+        if s=='.besar': p.wait_for_timeout(720)
+        return p.locator(s).first.inner_text()
       tgl(2026,12,25);p.goto(A);p.add_script_tag(path=SQL);p.evaluate(MOCK)
       foto('01-mulai');p.fill('#bnominal','1500000');assert 'Rp48.000' in teks('#bhasil'),teks('#bhasil')
       p.fill('#dsaldo','400000');foto('02-mulai-isi');klik('[data-a=selesaiMulai]')

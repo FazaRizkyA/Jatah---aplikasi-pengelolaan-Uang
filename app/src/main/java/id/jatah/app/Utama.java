@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -244,6 +245,17 @@ public final class Utama extends Activity {
         public boolean gelap() {
             return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                     == Configuration.UI_MODE_NIGHT_YES;
+        }
+
+        /** Getaran ketikan halus; mengikuti pengaturan getar HP dan tidak butuh izin. */
+        @JavascriptInterface
+        public void getar() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                }
+            });
         }
 
         @JavascriptInterface
