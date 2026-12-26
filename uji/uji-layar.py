@@ -6,11 +6,11 @@ SQL=os.environ['SQLJS']+'/dist/sql-asm.js';OUT=os.environ.get('OUT','/tmp/shot')
 MOCK='''async()=>{const SQL=await initSqlJs();const db=new SQL.Database();window.__db=db;window.__=({bilah:null,ingat:{aktif:false,jam:'20:00'},kunci:false,gelap:false,berkas:[]});
 window.Native={kueri(s,a){try{const st=db.prepare(s);st.bind(JSON.parse(a).map(v=>v==null?null:String(v)));const baris=[];while(st.step())baris.push(st.getAsObject());st.free();return JSON.stringify({baris})}catch(e){console.error('SQL '+e.message+' '+s);return JSON.stringify({galat:e.message})}},
 jalankan(p){db.run('BEGIN');try{for(const [s,a] of JSON.parse(p))db.run(s,a);const id=db.exec('SELECT last_insert_rowid()')[0].values[0][0];db.run('COMMIT');return JSON.stringify({id})}catch(e){db.run('ROLLBACK');return JSON.stringify({galat:e.message})}},
-bilah(...a){__.bilah=a},gelap(){return __.gelap},versi(){return '1.0.0'},simpanBerkas(j,n,m,i){__.berkas.push([j,n,i]);setTimeout(()=>App.berkas(j,true))},bukaBerkas(){setTimeout(()=>App.berkas('buka',true))},ambilBerkas(){return __.pilih||__.berkas.filter(b=>b[0]=='cadangan').pop()[2]},
+bilah(t){__.bilah=t},foto(){return __.foto||''},pilihFoto(){__.foto=__.fotoBaru;setTimeout(()=>App.berkas('foto',!!__.foto))},hapusFoto(){__.foto=''},gelap(){return __.gelap},versi(){return '1.0.0'},simpanBerkas(j,n,m,i){__.berkas.push([j,n,i]);setTimeout(()=>App.berkas(j,true))},bukaBerkas(){setTimeout(()=>App.berkas('buka',true))},ambilBerkas(){return __.pilih||__.berkas.filter(b=>b[0]=='cadangan').pop()[2]},
 pengingat(){return JSON.stringify(__.ingat)},aturPengingat(a,j){__.ingat={aktif:a,jam:j}},terkunci(){return __.kunci},aturKunci(a){__.kunci=a;return true}};App.mulai()}'''
 def periksa(p,nama):
     r=p.evaluate('''()=>{const o=[];const W=innerWidth;if(document.documentElement.scrollWidth>W)o.push('geser samping');
-    document.querySelectorAll('#app *, #lembar *, #kabar *').forEach(e=>{if(e.closest('.panggung svg')||e.closest('.pergi')||e.matches('.lbr i, .muka'))return;if(e.matches('.lbr > div')){const q=e.querySelector('b');if(q.offsetWidth+18>e.clientWidth)o.push('angka uang terpotong: '+q.textContent);return}const s=getComputedStyle(e),b=e.getBoundingClientRect();if(!b.width||s.opacity==='0')return;
+    document.querySelectorAll('#app *, #lembar *, #kabar *').forEach(e=>{if(e.closest('.wp')||e.closest('.panggung svg')||e.closest('.pergi')||e.matches('.lbr i, .muka'))return;if(e.matches('.lbr > div')){const q=e.querySelector('b');if(q.offsetWidth+18>e.clientWidth)o.push('angka uang terpotong: '+q.textContent);return}const s=getComputedStyle(e),b=e.getBoundingClientRect();if(!b.width||s.opacity==='0')return;
     if(b.right>W+1||b.left<-1)o.push('keluar layar: '+e.tagName+' '+e.textContent.slice(0,30));
     if(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&s.overflowX!=='visible'&&!['INPUT','SELECT'].includes(e.tagName)&&s.display!=='inline')o.push('terpotong: '+e.className+' '+e.textContent.slice(0,30));
     if(e.tagName==='BUTTON'&&e.scrollWidth>e.clientWidth+1)o.push('teks tombol lewat: '+e.textContent.slice(0,20));
@@ -41,7 +41,7 @@ def main():
       def teks(s):
         if s=='.besar': p.wait_for_timeout(720)
         return p.locator(s).first.inner_text()
-      tgl(2026,12,25);p.goto(A);p.add_script_tag(path=SQL);p.evaluate(MOCK)
+      tgl(2026,12,25);p.goto(A);p.add_script_tag(path=SQL);p.evaluate(MOCK);p.evaluate('App.tepi(%s)'%('32,20' if tag=='n' else '24,48' if tag=='k' else '24,0'))
       foto('01-mulai');p.fill('#bnominal','1500000');assert 'Rp48.000' in teks('#bhasil'),teks('#bhasil')
       p.fill('#dsaldo','400000');foto('02-mulai-isi');klik('[data-a=selesaiMulai]')
       assert 'Rp48.000' in teks('.besar');foto('03-beranda-kosong')
@@ -68,7 +68,7 @@ def main():
       assert 'Lewat Rp12.500' in teks('#pesan')
       p.focus('#catatan');foto('09-mengetik');p.locator('#catatan').blur()
       klik('.jenis [data-v=pindah]');p.fill('#biaya','2500');foto('10-transfer');assert p.locator('#simpan').is_enabled()
-      klik('.jenis [data-v=keluar]');klik('#simpan');assert teks('.besar')=='Rp0' and 'Jatah besok jadi Rp44.000' in teks('.kotak');foto('11-lewat');klik('#kabar button')
+      klik('.jenis [data-v=keluar]');klik('#simpan');assert teks('.besar')=='Rp0' and 'Jatah besok jadi Rp44.000' in teks('.slip');foto('11-lewat');klik('#kabar button')
       klik('nav [data-v=riwayat]');foto('12-riwayat');p.fill('#cari','makan siang');p.wait_for_timeout(200);n=p.locator('#daftar .baris').count();p.select_option('#fd',label='GoPay');assert p.locator('#daftar .baris').count()==1,(n);
       klik('#daftar .baris');foto('13-ubah');klik('[data-a=hapusTrx]');assert p.locator('#cari').input_value()=='makan siang';foto('14-dihapus');klik('#kabar button');assert p.locator('#daftar .baris').count()==1
       klik('#daftar .baris');p.fill('#nominal','0');klik('[data-a=simpanUbah]');assert 'lebih dari 0' in teks('#galat');p.evaluate('App.kembali()')
@@ -81,9 +81,23 @@ def main():
       catat('1000','Makan');klik('nav [data-v=pengaturan]');klik('[data-a=pulihkan]');p.wait_for_timeout(100);foto('21-pulihkan');klik('[data-a=yaPulihkan]');assert p.evaluate("JSON.stringify(JSON.parse(D.ekspor()).isi.transaksi)")==awal
       p.evaluate("__.pilih='bukan json'");klik('nav [data-v=pengaturan]');klik('[data-a=pulihkan]');p.wait_for_timeout(100);assert 'bukan cadangan' in teks('#kabar');p.evaluate("__.pilih=null")
       klik('.set:has-text("Budget per periode")');assert 'Rp45.000' in teks('#bhasil'),teks('#bhasil');foto('22-budget');p.evaluate('App.kembali()')
-      p.select_option('#tema','gelap');foto('23-pengaturan-gelap');klik('nav [data-v=beranda]');foto('24-beranda-gelap');klik('nav [data-v=laporan]');foto('25-laporan-gelap');klik('nav .plus');foto('26-tambah-gelap');p.evaluate('App.kembali()')
+      klik('.set:has-text("Wallpaper")');foto('29-tampilan');klik('[data-a=mode][data-v=gelap]');assert p.evaluate('__.bilah') is False;p.evaluate('App.kembali()');foto('23-pengaturan-gelap');klik('nav [data-v=beranda]');foto('24-beranda-gelap');klik('nav [data-v=laporan]');foto('25-laporan-gelap');klik('nav .plus');foto('26-tambah-gelap');p.evaluate('App.kembali()')
       tgl(2027,2,10);klik('nav [data-v=beranda]');p.evaluate('App.lanjut()');foto('27-sebulan-lagi');assert 'dicadangkan' in p.locator('.isi').inner_text()
       klik('nav [data-v=laporan]');p.select_option('#per','1');foto('28-laporan-lalu')
+      # tampilan: warna, rona, kebeningan, foto, bawaan
+      var=lambda k:p.evaluate("k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim()",k)
+      isi=lambda k:p.evaluate("k=>D.ambil(k,'')",k)
+      klik('nav [data-v=pengaturan]');klik('.set:has-text("Wallpaper")');klik('[data-a=mode][data-v=terang]');klik('[data-v=pita]');assert isi('wallpaper')=='pita'
+      klik('[data-a=warna][data-v=ungu]');assert teks('#namaWarna')=='Ungu';ungu=var('--kuat')
+      klik('[aria-label="Rona sendiri"]');geser=lambda i,v:p.evaluate("([i,v])=>{const e=document.querySelector(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}",[i,v])
+      geser('#rona',20);assert isi('warna')=='rona:20' and var('--kuat')!=ungu
+      ka=float(var('--ka'));geser('#bening',100);assert float(var('--ka'))<ka and isi('bening')=='100'
+      klik('[data-a=ringan]');assert p.evaluate("getComputedStyle(document.querySelector('.panel')).backdropFilter")=='none';klik('[data-a=ringan]')
+      p.evaluate("()=>{const c=document.createElement('canvas');c.width=300;c.height=600;const x=c.getContext('2d');x.fillStyle='#0a1030';x.fillRect(0,0,300,600);x.fillStyle='#ffcc66';x.fillRect(40,90,150,120);__.fotoBaru=c.toDataURL('image/jpeg')}")
+      klik('[data-a=mode][data-v=ikut]');klik('[data-a=dinding][data-v=foto]');p.wait_for_timeout(200);assert isi('wallpaper')=='foto' and 'gelap' in p.evaluate('document.documentElement.className'),'foto gelap harus memicu mode gelap'
+      geser('#lembut',80);foto('30-tampilan-foto');p.evaluate("App.mulai()");p.wait_for_timeout(200);assert p.locator('#latar img').count()==1,'foto harus kembali setelah aplikasi dibuka ulang'
+      klik('nav [data-v=pengaturan]');klik('.set:has-text("Wallpaper")');p.evaluate("document.querySelector('.isi').scrollTop=9999");foto('31-tampilan-bawah');klik('[data-a=bawaan]');assert isi('warna')=='auto';klik('#kabar button');assert isi('wallpaper')=='foto' and isi('warna')=='rona:20'
+      klik('[data-a=hapusFoto]');assert isi('wallpaper')=='gelembung';klik('[data-a=bawaan]');p.evaluate('App.kembali()')
       # huruf sistem 1,3x (WebView memperbesar teks)
       klik('nav [data-v=beranda]')
       assert p.evaluate('App.kembali()') is False

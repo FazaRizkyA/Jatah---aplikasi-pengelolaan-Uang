@@ -14,12 +14,14 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -30,12 +32,13 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 public final class Utama extends Activity {
-    private static final int SIMPAN = 1, BUKA = 2, KUNCI = 3, IZIN = 4;
+    private static final int SIMPAN = 1, BUKA = 2, KUNCI = 3, IZIN = 4, FOTO = 5;
     private static final long JEDA_KUNCI = 30_000;
     private static final int MAKS_BERKAS = 50 * 1024 * 1024;
 
     private WebView web;
     private boolean siap, terbuka, menungguKunci, menungguBerkas;
+    private int tepiAtas, tepiBawah;
     private long ditinggal;
     private volatile String jenisBerkas = "", isiBerkas = "";
 
@@ -53,6 +56,7 @@ public final class Utama extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 siap = true;
+                kirimTepi();
             }
 
             @Override
@@ -62,7 +66,18 @@ public final class Utama extends Activity {
             }
         });
         web.addJavascriptInterface(new Jembatan(), "Native");
-        setContentView(web);
+        FrameLayout akar = new FrameLayout(this);
+        akar.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(akar);
+        layarPenuh((getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                != Configuration.UI_MODE_NIGHT_YES);
+        akar.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                aturTepi(in);
+                return in.consumeSystemWindowInsets();
+            }
+        });
         terbuka = !terkunci();
         web.setVisibility(terbuka ? View.VISIBLE : View.INVISIBLE);
         lindungi();
@@ -115,6 +130,41 @@ public final class Utama extends Activity {
         });
     }
 
+    /* ---------- Layar penuh ---------- */
+
+    @SuppressWarnings("deprecation")
+    private void layarPenuh(boolean terang) {
+        int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (terang) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (terang && Build.VERSION.SDK_INT >= 26) f |= 0x10; // SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        // Sebelum Android 8 ikon navigasi selalu putih, jadi latarnya perlu digelapkan.
+        getWindow().setNavigationBarColor(Build.VERSION.SDK_INT >= 26 ? Color.TRANSPARENT : 0x73000000);
+        getWindow().getDecorView().setSystemUiVisibility(f);
+    }
+
+    /** Papan ketik memendekkan halaman; bilah HP hanya memberi jarak aman lewat CSS. */
+    @SuppressWarnings("deprecation")
+    private void aturTepi(WindowInsets in) {
+        int bawah = in.getSystemWindowInsetBottom(), tetap = in.getStableInsetBottom();
+        boolean mengetik = bawah > tetap;
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) web.getLayoutParams();
+        int jarak = mengetik ? bawah : 0;
+        if (p.bottomMargin != jarak) {
+            p.bottomMargin = jarak;
+            web.setLayoutParams(p);
+        }
+        float d = getResources().getDisplayMetrics().density;
+        tepiAtas = Math.round(in.getSystemWindowInsetTop() / d);
+        tepiBawah = mengetik ? 0 : Math.round(bawah / d);
+        kirimTepi();
+    }
+
+    private void kirimTepi() {
+        if (siap) js("App.tepi(" + tepiAtas + ", " + tepiBawah + ")");
+    }
+
     private void js(String s) {
         web.evaluateJavascript(s, null);
     }
@@ -153,7 +203,7 @@ public final class Utama extends Activity {
     /* ---------- Berkas ---------- */
 
     @Override
-    protected void onActivityResult(int kode, int hasil, Intent data) {
+    protected void onActivityResult(final int kode, int hasil, Intent data) {
         super.onActivityResult(kode, hasil, data);
         if (kode == KUNCI) {
             menungguKunci = false;
@@ -165,13 +215,12 @@ public final class Utama extends Activity {
             }
             return;
         }
-        if (kode != SIMPAN && kode != BUKA) return;
+        if (kode != SIMPAN && kode != BUKA && kode != FOTO) return;
         menungguBerkas = false;
         ditinggal = SystemClock.elapsedRealtime();
         final Uri uri = hasil == RESULT_OK && data != null ? data.getData() : null;
-        final boolean simpan = kode == SIMPAN;
         if (uri == null) {
-            selesaiBerkas(simpan, false);
+            selesaiBerkas(kode, false);
             return;
         }
         new Thread(new Runnable() {
@@ -179,9 +228,10 @@ public final class Utama extends Activity {
             public void run() {
                 boolean ok = true;
                 try {
-                    if (simpan) tulis(uri);
+                    if (kode == SIMPAN) tulis(uri);
+                    else if (kode == FOTO) Foto.simpan(Utama.this, uri);
                     else isiBerkas = baca(uri);
-                } catch (Exception e) {
+                } catch (Exception | OutOfMemoryError e) {
                     android.util.Log.w("Jatah", "Berkas gagal diproses", e);
                     ok = false;
                 }
@@ -189,16 +239,16 @@ public final class Utama extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        selesaiBerkas(simpan, berhasil);
+                        selesaiBerkas(kode, berhasil);
                     }
                 });
             }
         }).start();
     }
 
-    private void selesaiBerkas(boolean simpan, boolean ok) {
-        if (simpan) isiBerkas = "";
-        js("App.berkas('" + (simpan ? jenisBerkas : "buka") + "', " + ok + ")");
+    private void selesaiBerkas(int kode, boolean ok) {
+        if (kode == SIMPAN) isiBerkas = "";
+        js("App.berkas('" + (kode == SIMPAN ? jenisBerkas : kode == FOTO ? "foto" : "buka") + "', " + ok + ")");
     }
 
     private void tulis(Uri uri) throws IOException {
@@ -267,21 +317,30 @@ public final class Utama extends Activity {
             }
         }
 
+        /** Wallpaper tembus ke belakang bilah HP; di sini hanya warna ikonnya yang diatur. */
         @JavascriptInterface
-        @SuppressWarnings("deprecation")
-        public void bilah(final String atas, final String bawah, final boolean atasTerang, final boolean bawahTerang) {
+        public void bilah(final boolean terang) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    getWindow().setStatusBarColor(Color.parseColor(atas));
-                    int f = atasTerang ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        getWindow().setNavigationBarColor(Color.parseColor(bawah));
-                        if (bawahTerang) f |= 0x10; // SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                    }
-                    getWindow().getDecorView().setSystemUiVisibility(f);
+                    layarPenuh(terang);
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void pilihFoto() {
+            mulai(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), FOTO);
+        }
+
+        @JavascriptInterface
+        public String foto() {
+            return Foto.baca(Utama.this);
+        }
+
+        @JavascriptInterface
+        public void hapusFoto() {
+            Foto.hapus(Utama.this);
         }
 
         @JavascriptInterface
@@ -306,7 +365,7 @@ public final class Utama extends Activity {
                         startActivityForResult(i, kode);
                     } catch (ActivityNotFoundException e) {
                         menungguBerkas = false;
-                        selesaiBerkas(kode == SIMPAN, false);
+                        selesaiBerkas(kode, false);
                     }
                 }
             });

@@ -18,7 +18,8 @@ Semua data disimpan di HP. Aplikasi tidak meminta izin internet.
 | `app/src/main/assets/logika.js` | Aturan hitung: jatah, periode, streak |
 | `app/src/main/assets/data.js` | Skema dan semua SQL |
 | `app/src/main/assets/app.js`, `app.css`, `gambar.js` | Layar, gaya, pixel art, ikon |
-| `app/src/main/assets/kertas.webp` | Tekstur kertas, dibuat oleh `uji/buat-kertas.py` |
+| `app/src/main/assets/wallpaper.js` | Palet warna, wallpaper vektor, pengukur foto |
+| `app/src/main/assets/kertas.webp` | Tekstur wallpaper Kertas, dibuat oleh `uji/buat-kertas.py` |
 | `app/src/main/java/id/jatah/app/` | WebView, SQLite, pengingat, kunci, berkas |
 | `uji/` | Uji logika dan uji layar |
 
@@ -26,7 +27,13 @@ Tampilannya HTML di dalam WebView, sedangkan penyimpanan dan fitur HP memakai Ja
 
 ## Tampilan
 
-Uang, struk, dan lanskap karakter terbuat dari kertas; panel, tombol, dan navigasi dari kaca buram. Warna seluruh aplikasi mengikuti pecahan rupiah terbesar yang masih aman dibelanjakan. Animasi berkurang otomatis kalau pengguna mematikan animasi di HP.
+Glassmorphism 2.0: panel kaca bening dengan tepi yang membiaskan cahaya, di atas wallpaper yang tembus sampai ke belakang bilah status. Di Pengaturan > Tampilan pengguna bisa mengatur:
+
+- Wallpaper: 8 gambar bawaan, atau foto dari galeri
+- Warna: mengikuti sisa uang, 8 warna siap pakai, atau rona sendiri
+- Kebeningan kaca, mode ringan tanpa buram, dan mode terang atau gelap
+
+Terangnya wallpaper dan foto dibatasi otomatis supaya kontras teks minimal 4,5:1; diperiksa oleh `uji/uji-kontras.py`. Animasi berkurang otomatis kalau pengguna mematikan animasi di HP.
 
 ## Membuat APK
 
@@ -53,10 +60,11 @@ APK dengan kunci berbeda tidak bisa dipasang menimpa versi lama. Untuk Play Stor
 ```sh
 npm install --no-save sql.js
 node uji/uji-logika.js
-SQLJS=$PWD/node_modules/sql.js python3 uji/uji-layar.py   # butuh Playwright dan Chromium
+SQLJS=$PWD/node_modules/sql.js python3 uji/uji-layar.py    # butuh Playwright dan Chromium
+SQLJS=$PWD/node_modules/sql.js python3 uji/uji-kontras.py
 ```
 
-Uji layar berjalan di Chromium dengan jembatan Android tiruan. Bagian Java perlu dicoba di HP: kunci layar, pengingat, dan penyimpanan berkas.
+Uji layar berjalan di Chromium dengan jembatan Android tiruan. Bagian Java perlu dicoba di HP: kunci layar, pengingat, penyimpanan berkas, pemilih foto, dan jarak bilah status.
 
 ## Lisensi pihak ketiga
 

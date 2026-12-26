@@ -1,6 +1,6 @@
 (function (g) {
   'use strict';
-  const { L, D, G } = g, N = () => g.Native;
+  const { L, D, G, W } = g, N = () => g.Native;
   const $ = (s) => document.querySelector(s), $$ = (s) => Array.from(document.querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const rp = L.rp;
@@ -17,20 +17,44 @@
   const diam = () => g.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const getar = () => { if (N().getar) N().getar(); };
 
-  /* ---------- Suasana: seluruh warna mengikuti pecahan yang masih aman ---------- */
-  const TETANGGA = { 100000: 10000, 50000: 20000, 20000: 50000, 10000: 100000, 5000: 100000, 2000: 50000, 1000: 20000, 500: 50000 };
-  const pecah3 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const campur = (a, b, t) => { const x = pecah3(a), y = pecah3(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-  let dasar = '#E4F3EA', nada = 20000;
-  // n: sisa jatah. Nol berarti jatah lewat, jadi suasananya abu-abu tenang, bukan merah.
+  /* ---------- Tampilan: wallpaper, warna, dan kaca pilihan pengguna ---------- */
+  const BAWAAN = { wallpaper: 'gelembung', warna: 'auto', bening: '55', lembut: '0', ringan: '0', tema: 'ikut' };
+  const P = { ...BAWAAN }, foto = { url: '', info: null };
+  let nada = 20000, dinding = '';
+  const simpanP = (k, v) => { P[k] = String(v); D.atur(k, P[k]); };
+  // Empat warna antarmuka: [kuat, muda, garis, tua], dari sisa uang, warna siap pakai, atau rona sendiri.
+  function warnaDasar(n) {
+    if (P.warna === 'auto') { const p = L.pecahanTerbesar(n); return p ? UANG[p] : ['#2B3446', '#D5DAE2', '#A9B3C1', '#1A2130']; }
+    if (P.warna.startsWith('rona:')) return W.palet(Number(P.warna.slice(5)), 0.72);
+    const w = W.WARNA.find((x) => x[0] === P.warna); return w ? W.palet(w[2], w[3]) : UANG[20000];
+  }
+  // n: sisa jatah. Pada warna otomatis, seluruh aplikasi berubah mengikuti pecahan yang masih aman.
   function suasana(n) {
-    nada = n; const p = L.pecahanTerbesar(n), u = p ? UANG[p] : ['#2B3446', '#D5DAE2', '#A9B3C1', '#1A2130'], t = p ? UANG[TETANGGA[p]] : ['#56616E', '#D9DFE7', '#C2B9C9', '#2E3846'];
-    const v = gelap
-      ? { dasar: campur(u[0], '#0D1119', 0.8), c1: campur(u[0], '#0D1119', 0.32), c2: campur(t[0], '#0D1119', 0.45), utama: u[1], teks: u[3] }
-      : { dasar: campur(u[1], '#FFFFFF', 0.42), c1: campur(u[2], '#FFFFFF', 0.18), c2: campur(t[2], '#FFFFFF', 0.3), utama: u[0], teks: '#FFFFFF' };
-    dasar = v.dasar;
-    const st = document.documentElement.style, set = { '--dasar': v.dasar, '--cahaya1': v.c1, '--cahaya2': v.c2, '--kuat': u[0], '--tua': u[3], '--utama': v.utama, '--utama-t': v.teks, '--bayang': pecah3(u[3]).join(', ') };
-    Object.keys(set).forEach((k) => st.setProperty(k, set[k]));
+    nada = n; const u = warnaDasar(n), [h, sat] = W.rona(u[0]), c = W.cahaya(h, sat, gelap), v = Number(P.bening) / 100, rgb = (x) => W.rgb(x).join(', ');
+    let ka = gelap ? 0.8 - 0.6 * v : 0.82 - 0.62 * v; if (P.ringan === '1') ka = Math.max(ka, 0.82);
+    const set = { '--dasar': c.dasar, '--c1': c.c1, '--c2': c.c2, '--c3': c.c3, '--kuat': u[0], '--tua': u[3], '--utama': gelap ? u[1] : u[0], '--utama-t': gelap ? u[3] : '#FFFFFF', '--bayang': gelap ? '0, 0, 0' : rgb(u[3]), '--ka': ka.toFixed(3) };
+    Object.keys(set).forEach((k) => document.documentElement.style.setProperty(k, set[k]));
+  }
+  const isiDinding = (w) => (w === 'foto' ? (foto.url ? '<img alt="" src="' + foto.url + '">' : '') : W.gambar(w));
+  function pasangDinding() {
+    const kunci = P.wallpaper + (P.wallpaper === 'foto' ? foto.url.length : '');
+    if (kunci !== dinding) { dinding = kunci; $('#latar .wp').innerHTML = isiDinding(P.wallpaper); }
+    const i = P.wallpaper === 'foto' && foto.info;
+    $('#selubung').style.opacity = i ? Math.max(gelap ? i.gelapkan : i.terangi, Number(P.lembut) / 100 * 0.85) : 0;
+  }
+  function muatFoto(selesai) {
+    const url = N().foto ? N().foto() : '';
+    if (!url) { foto.url = ''; foto.info = null; selesai(false); return; }
+    const im = new Image();
+    im.onload = () => { foto.url = url; foto.info = W.ukurFoto(im); selesai(true); };
+    im.onerror = () => selesai(false); im.src = url;
+  }
+  function terapkanTema() {
+    Object.keys(BAWAAN).forEach((k) => { P[k] = D.ambil(k, BAWAAN[k]); });
+    const f = P.wallpaper === 'foto' && foto.info;
+    gelap = P.tema === 'gelap' || (P.tema === 'ikut' && (f ? f.gelap : N().gelap()));
+    const c = document.documentElement.classList; c.toggle('gelap', gelap); c.toggle('ringan', P.ringan === '1' || g.matchMedia('(prefers-reduced-transparency: reduce)').matches);
+    suasana(nada); pasangDinding(); bilah();
   }
 
   /* ---------- Navigasi ---------- */
@@ -43,10 +67,7 @@
     if (tumpuk.length > 1) { arah = 'mundur'; tumpuk.pop(); gambar(true); return true; }
     return false;
   }
-  function bilah(atas, bawah) {
-    const terang = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11 > 150; };
-    N().bilah(atas, bawah, terang(atas), terang(bawah));
-  }
+  const bilah = () => N().bilah(!gelap);
 
   function gambar(baru) {
     const k = kini(), app = $('#app'), gulir = $('.isi') ? $('.isi').scrollTop : 0;
@@ -54,11 +75,10 @@
     document.body.classList.remove('ketik');
     const r = LAYAR[k.n](k.a);
     if (r.aman !== undefined) suasana(r.aman);
-    app.className = (r.nav ? 'bernav ' : '') + (baru ? 'segar ' : '');
+    app.className = (r.nav ? 'bernav ' : '') + (r.penuh ? 'penuh ' : '') + (baru ? 'segar ' : '');
     app.innerHTML = r.html;
     if (baru) { void app.offsetWidth; app.classList.add(arah); }
     muat();
-    bilah(r.atas || dasar, dasar);
     if (r.sesudah) r.sesudah();
     document.body.classList.toggle('tanpaNav', !r.nav);
     if (baru && !r.nav) hilang();
@@ -77,9 +97,12 @@
       }
     });
   }
+  const TAB = ['beranda', 'riwayat', '', 'laporan', 'pengaturan'];
+  let tabLama = 0;
   function nav(aktif) {
+    const ke = TAB.indexOf(aktif), dari = tabLama; tabLama = ke; $('#latar').style.setProperty('--geser', ke - 2);
     const t = (n, teks, i) => '<button data-a="akar" data-v="' + n + '"' + (aktif === n ? ' aria-current="page"' : '') + '>' + G.ikon(i) + teks + '</button>';
-    return '<nav class="kaca buram" aria-label="Navigasi utama">' + t('beranda', 'Beranda', 'home') + t('riwayat', 'Riwayat', 'list')
+    return '<nav class="kaca" aria-label="Navigasi utama"><span class="pil" style="--dari:' + dari + ';--ke:' + ke + '"></span>' + t('beranda', 'Beranda', 'home') + t('riwayat', 'Riwayat', 'list')
       + '<button class="plus tekan" data-a="buka" data-v="tambah" aria-label="Catat pengeluaran">' + G.ikon('plus', 28, 2.75) + '</button>'
       + t('laporan', 'Laporan', 'bar') + t('pengaturan', 'Pengaturan', 'set') + '</nav>';
   }
@@ -93,7 +116,7 @@
     $('#kabar').innerHTML = '<div><span>' + esc(teks) + '</span>' + (batal ? '<button data-a="batal">Batalkan</button>' : '') + '</div>';
     jam = setTimeout(hilang, 5000);
   }
-  const lembar = (judul, isi) => { hilang(); clearTimeout(jamLembar); $('#lembar').className = ''; $('#lembar').innerHTML = '<button class="tirai" data-a="tutup" aria-label="Tutup" tabindex="-1"></button><section class="kertas kaca buram" role="dialog" aria-modal="true" aria-label="' + esc(judul) + '"><div class="judul"><h1 tabindex="-1">' + esc(judul) + '</h1><button class="ikon" data-a="tutup" aria-label="Tutup">' + G.ikon('x') + '</button></div>' + isi + '</section>'; $('#lembar h1').focus(); };
+  const lembar = (judul, isi) => { hilang(); clearTimeout(jamLembar); $('#lembar').className = ''; $('#lembar').innerHTML = '<button class="tirai" data-a="tutup" aria-label="Tutup" tabindex="-1"></button><section class="kertas kaca" role="dialog" aria-modal="true" aria-label="' + esc(judul) + '"><div class="judul"><h1 tabindex="-1">' + esc(judul) + '</h1><button class="ikon" data-a="tutup" aria-label="Tutup">' + G.ikon('x') + '</button></div>' + isi + '</section>'; $('#lembar h1').focus(); };
   let jamLembar = 0;
   const tutup = (e) => {
     const l = $('#lembar'); clearTimeout(jamLembar);
@@ -113,7 +136,7 @@
     const l = L.lembar(n, 4), sisa = (lama || []).slice();
     return '<div class="uang ' + kelas + (l.length > 3 ? ' rapat empat' : l.length > 2 ? ' rapat' : '') + '"' + (kelas === 'pergi' ? ' aria-hidden="true"' : ' role="img" aria-label="Setara lembar ' + l.map(L.ribuan).join(', ') + '"') + '>' + l.map((p, i) => {
       const u = UANG[p], s = SUSUN[l.length][i], ada = sisa.indexOf(p); if (ada >= 0) sisa.splice(ada, 1);
-      return '<div style="--i:' + i + ';--x:' + s[0] + '%;--y:' + s[1] + 'px;--r:' + s[2] + 'deg;--l:' + s[3] + '%"><div class="lbr' + (lama && ada < 0 ? ' baru' : '') + '" style="background:var(--serat) ' + i * 40 + 'px 0 / 180px,' + u[1] + ';color:' + u[3] + '"><div style="border-color:' + u[2] + '"><i style="color:' + u[2] + '"></i><b>' + L.ribuan(p) + '</b>' + G.tokoh(tk, l.length < 3 ? 60 : l.length < 4 ? 44 : 34, [u[2], u[0]]) + '</div></div></div>';
+      return '<div style="--i:' + i + ';--x:' + s[0] + '%;--y:' + s[1] + 'px;--r:' + s[2] + 'deg;--l:' + s[3] + '%"><div class="lbr' + (lama && ada < 0 ? ' baru' : '') + '" style="background:' + u[1] + 'E0;color:' + u[3] + '"><div style="border-color:' + u[2] + '"><i style="color:' + u[2] + '"></i><b>' + L.ribuan(p) + '</b>' + G.tokoh(tk, l.length < 3 ? 60 : l.length < 4 ? 44 : 34, [u[2], u[0]]) + '</div></div></div>';
     }).join('') + '</div>';
   }
   // Angka berjalan dari nilai lama ke nilai baru; teks akhirnya sudah benar sejak awal untuk pembaca layar.
@@ -144,7 +167,7 @@
   /* ---------- Layar ---------- */
   const LAYAR = {
     mulai() {
-            return { aman: 10000, html: '<div class="isi"><div style="min-height:100%;display:flex;flex-direction:column"><div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:26px 24px 6px"><h1 style="font-size:34px;font-weight:800;line-height:1.08;letter-spacing:-.02em;color:' + (gelap ? '#FFFFFF' : 'var(--tua)') + '">Atur sekali, lalu tinggal catat</h1>' + G.tokoh(0, 104) + '</div><div class="form" style="flex:1;min-height:0">'
+            return { aman: 10000, html: '<div class="isi"><div style="min-height:100%;display:flex;flex-direction:column"><div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:26px 24px 6px"><h1 style="font-size:34px;font-weight:800;line-height:1.08;letter-spacing:-.02em;color:' + 'var(--tinta)' + '">Atur sekali, lalu tinggal catat</h1>' + G.tokoh(0, 104) + '</div><div class="form kaca" style="flex:1;min-height:0">'
         + formBudget(0, 25, 0)
         + '<div class="dua">' + isian('Dompet pertama', '<input id="dnama" value="Tunai" maxlength="30">') + isianUang('Saldo sekarang', 'dsaldo', 0) + '</div>'
         + '<div class="ruang"></div><div><button class="tombol tekan" data-a="selesaiMulai">Mulai mencatat</button><button class="tombol polos" data-a="lewatiMulai">Lewati, isi nanti</button></div></div></div></div>', sesudah: hitungBudget };
@@ -158,15 +181,15 @@
       } else {
         const judul = j.lewat > 0 ? (j.harian === 0 ? 'Budget periode ini sudah habis' : 'Lewat ' + rp(j.lewat) + ' dari jatah hari ini') : j.harian === 0 ? 'Budget periode ini sudah habis' : 'Aman dibelanjakan hari ini';
         h += '<div class="kantong">' + (ubah && lama > aman && lama >= 500 ? lembaran(lama, tk, 'pergi') : '')
-          + (aman >= 500 ? lembaran(aman, tk, 'datang', ubah ? L.lembar(lama, 4) : null) : '<div class="slip kertas-a kotak">' + (j.besok == null ? 'Periode baru mulai besok' : j.besok > 0 ? 'Jatah besok jadi ' + rp(j.besok) : 'Budget baru mulai ' + L.tgl(L.geser(r.per.akhir, 1))) + '</div>')
-          + '<section class="muka kaca buram"><h1>' + judul + '</h1><p class="besar" id="aman">' + rp(aman) + '</p><button class="rinci" data-a="rincian">' + (r.kini ? 'Jatah ' + rp(j.harian) + ', terpakai ' + rp(r.kini) : 'Jatah penuh, belum ada yang terpakai') + G.ikon('next', 18) + '</button></section></div>';
+          + (aman >= 500 ? lembaran(aman, tk, 'datang', ubah ? L.lembar(lama, 4) : null) : '<div class="slip">' + (j.besok == null ? 'Periode baru mulai besok' : j.besok > 0 ? 'Jatah besok jadi ' + rp(j.besok) : 'Budget baru mulai ' + L.tgl(L.geser(r.per.akhir, 1))) + '</div>')
+          + '<section class="muka kaca"><h1>' + judul + '</h1><p class="besar" id="aman">' + rp(aman) + '</p><button class="rinci" data-a="rincian">' + (r.kini ? 'Jatah ' + rp(j.harian) + ', terpakai ' + rp(r.kini) : 'Jatah penuh, belum ada yang terpakai') + G.ikon('next', 18) + '</button></section></div>';
         const persen = Math.min(100, Math.round(r.total / r.budget * 100));
         h += '<section class="periode kaca"><p><span><b>' + rp(r.total) + '</b> dari ' + rp(r.budget) + '</span><span>' + (r.sisaHari === 1 ? 'hari terakhir' : r.sisaHari + ' hari lagi') + '</span></p><div class="bar" role="img" aria-label="' + persen + ' persen budget periode ini terpakai"><i style="width:' + persen + '%"></i></div></section>';
       }
       h += '<section class="blok">';
       if (perluCadangan()) h += '<div class="catatan kaca" style="margin-bottom:12px">Sudah sebulan datamu belum dicadangkan. Kalau HP hilang, catatannya ikut hilang.<button class="tombol garis kecil" style="margin-top:10px" data-a="cadangkan">Cadangkan sekarang</button></div>';
       if (cara !== 'transaksi') h += '<p style="margin:4px 0 10px">' + (cara === 'nihil' ? 'Hari ini tercatat tanpa belanja.' : 'Belum ada catatan hari ini.') + '</p><button class="tombol garis kecil tekan" aria-pressed="' + (cara === 'nihil') + '" data-a="nihil">' + (cara === 'nihil' ? 'Tercatat: tidak belanja' : 'Tidak belanja hari ini') + '</button>';
-      h += t.length ? '<div class="struk kertas-a"><div class="judul"><h2>Transaksi terakhir</h2><button class="tautan" data-a="akar" data-v="riwayat">Lihat semua</button></div>' + t.map((x) => barisTrx(x, r.hariIni)).join('') + '</div>' : '<p class="kosong">Tekan tombol + untuk mencatat belanja pertamamu.</p>';
+      h += t.length ? '<div class="struk kaca"><div class="judul"><h2>Transaksi terakhir</h2><button class="tautan" data-a="akar" data-v="riwayat">Lihat semua</button></div>' + t.map((x) => barisTrx(x, r.hariIni)).join('') + '</div>' : '<p class="kosong">Tekan tombol + untuk mencatat belanja pertamamu.</p>';
       return { nav: 1, aman, html: h + '</section></div>' + nav('beranda'), sesudah() {
         idBaru = []; if (!j) return;
         if (ubah) { jalankan($('#aman'), lama, aman); const p = $('.uang.pergi'); if (p) setTimeout(() => p.remove(), 1000); }
@@ -186,7 +209,7 @@
       if (S.jenis === 'pindah') p += ds.length < 2 ? '<p class="catatan kaca">Transfer butuh dua dompet. Tambah dompet lain dulu di Pengaturan.</p>' : '<div class="dua">' + pilih('Dari', 'dari', ds, S.dari) + pilih('Ke', 'ke', ds, S.ke) + '</div>' + isianUang('Biaya admin (opsional)', 'biaya', S.biaya);
       p += S.jenis === 'pindah' ? isianTgl('Tanggal', S.tanggal) : '<div class="dua">' + pilih(S.jenis === 'masuk' ? 'Masuk ke' : 'Dompet', 'dari', ds, S.dari) + isianTgl('Tanggal', S.tanggal) + '</div>';
       p += isian('Catatan (opsional)', '<input id="catatan" maxlength="80" autocomplete="off" value="' + esc(S.catatan) + '">');
-      return { aman: nadaTambah(), html: '<div class="kepalaTambah"><button class="ikon" data-a="kembali" aria-label="Tutup">' + G.ikon('x') + '</button><div class="jenis kaca" role="group" aria-label="Jenis catatan">' + J.map((x) => '<button aria-pressed="' + (S.jenis === x[0]) + '" data-a="jenis" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div></div><div class="kantong ' + (tinggi() ? 'pendek' : 'rata') + '"><div id="sisaUang"></div><section class="muka kaca buram"><h1 class="besar" style="--uk:' + (tinggi() ? 54 : 44) + 'px" id="angka"></h1><p id="pesan" aria-live="polite"></p></section></div><div class="isi"><div class="pilih">' + p + '</div></div>'
+      return { aman: nadaTambah(), html: '<div class="kepalaTambah"><button class="ikon" data-a="kembali" aria-label="Tutup">' + G.ikon('x') + '</button><div class="jenis kaca" role="group" aria-label="Jenis catatan">' + J.map((x) => '<button aria-pressed="' + (S.jenis === x[0]) + '" data-a="jenis" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div></div><div class="kantong ' + (tinggi() ? 'pendek' : 'rata') + '"><div id="sisaUang"></div><section class="muka kaca"><h1 class="besar" style="--uk:' + (tinggi() ? 54 : 44) + 'px" id="angka"></h1><p id="pesan" aria-live="polite"></p></section></div><div class="isi"><div class="pilih">' + p + '</div></div>'
         + '<div class="papan kaca"><div class="tiga" role="group" aria-label="Papan angka">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((k) => '<button data-a="tombol" data-v="' + k + '">' + k + '</button>').join('') + '<button class="hps" data-a="tombol" data-v="h" aria-label="Hapus satu angka">' + G.ikon('hapusAngka', 26) + '</button></div><button class="tombol tekan" id="simpan" data-a="simpan"></button></div>', sesudah: segarTambah };
     },
     ubah(id) {
@@ -194,7 +217,7 @@
       if (!S.t) S.t = { ...t };
       const ds = dompetAktif(t.dompet_id, t.tujuan_id), kat = D.nama('kategori').filter((k) => !k.arsip || k.id === t.kategori_id).map((k) => [k.id, k.nama]);
       const nama = { keluar: 'pengeluaran', masuk: 'pemasukan', pindah: 'transfer' }[t.jenis];
-      return { html: kepala('Ubah ' + nama, 1) + '<div class="isi"><div class="form">' + isianUang('Nominal', 'nominal', t.nominal, 1) + isian('Catatan', '<input id="catatan" maxlength="80" autocomplete="off" value="' + esc(t.catatan) + '">')
+      return { html: kepala('Ubah ' + nama, 1) + '<div class="isi"><div class="form kaca">' + isianUang('Nominal', 'nominal', t.nominal, 1) + isian('Catatan', '<input id="catatan" maxlength="80" autocomplete="off" value="' + esc(t.catatan) + '">')
         + (t.jenis === 'keluar' ? pilih('Kategori', 'kategori', kat, t.kategori_id) : '')
         + '<div class="dua">' + pilih(t.jenis === 'pindah' ? 'Dari' : 'Dompet', 'dari', ds, t.dompet_id) + (t.jenis === 'pindah' ? pilih('Ke', 'ke', ds, t.tujuan_id) : isianTgl('Tanggal', t.tanggal)) + '</div>' + (t.jenis === 'pindah' ? isianTgl('Tanggal', t.tanggal) : '')
         + '<p class="galat" id="galat" role="alert"></p><div class="ruang"></div><div><button class="tombol tekan" data-a="simpanUbah">Simpan perubahan</button><button class="tombol hapus" data-a="hapusTrx" data-id="' + id + '">Hapus ' + nama + '</button></div></div></div>' };
@@ -213,37 +236,55 @@
       const thn = (p) => L.tgl(p.mulai) + ' sampai ' + L.tgl(p.akhir, L.pecah(p.akhir).y !== L.pecah(D.hariIni()).y);
       const acuan = r.berjalan ? r.hariKe + ' hari pertama periode lalu' : 'periode sebelumnya';
       return { nav: 1, html: kepala('Laporan') + '<div class="saring"><select id="per" aria-label="Periode laporan">' + ps.map((p, i) => '<option value="' + i + '"' + (i === S.i ? ' selected' : '') + '>' + thn(p) + '</option>').join('') + '</select></div><div class="isi"><div class="blok" style="padding-top:4px"><div class="kaca" style="padding:14px 20px 16px"><p class="besar" style="--uk:44px">' + rp(r.total) + '</p><p style="margin-top:6px;text-wrap:balance">' + (!r.adaLalu ? 'Belum ada data ' + (r.berjalan ? 'periode lalu' : 'periode sebelumnya') + ' untuk dibandingkan.' : beda === 0 ? 'Sama dengan ' + acuan + '.' : rp(Math.abs(beda)) + (beda < 0 ? ' lebih sedikit dari ' : ' lebih banyak dari ') + acuan + '.') + '</p></div>'
-        + (r.isi.length ? '<div class="struk kertas-a"><div class="judul"><h2>Per kategori</h2>' + (r.adaLalu ? '<span class="legenda"><i></i>periode lalu</span>' : '') + '</div><ul>' + r.isi.map((k) => { const d = k.n - k.lalu; return '<li class="lap">' + G.ikon(k.ikon) + '<div><div class="atas"><span>' + esc(k.nama) + '</span><span>' + rp(k.n) + '</span></div><div class="batang" aria-hidden="true"><i style="width:' + (k.n / maks * 100) + '%"></i>' + (r.adaLalu ? '<u style="left:max(0px, calc(' + (k.lalu / maks * 100) + '% - 3px))"></u>' : '') + '</div>' + (r.adaLalu ? '<small>' + (d === 0 ? 'sama' : (d > 0 ? 'naik ' : 'turun ') + rp(Math.abs(d))) + '</small>' : '') + '</div></li>'; }).join('') + '</ul></div>' : '<p class="kosong">Belum ada pengeluaran di periode ini.</p>') + '</div></div>' + nav('laporan') };
+        + (r.isi.length ? '<div class="struk kaca"><div class="judul"><h2>Per kategori</h2>' + (r.adaLalu ? '<span class="legenda"><i></i>periode lalu</span>' : '') + '</div><ul>' + r.isi.map((k) => { const d = k.n - k.lalu; return '<li class="lap">' + G.ikon(k.ikon) + '<div><div class="atas"><span>' + esc(k.nama) + '</span><span>' + rp(k.n) + '</span></div><div class="batang" aria-hidden="true"><i style="width:' + (k.n / maks * 100) + '%"></i>' + (r.adaLalu ? '<u style="left:max(0px, calc(' + (k.lalu / maks * 100) + '% - 3px))"></u>' : '') + '</div>' + (r.adaLalu ? '<small>' + (d === 0 ? 'sama' : (d > 0 ? 'naik ' : 'turun ') + rp(Math.abs(d))) + '</small>' : '') + '</div></li>'; }).join('') + '</ul></div>' : '<p class="kosong">Belum ada pengeluaran di periode ini.</p>') + '</div></div>' + nav('laporan') };
     },
     karakter() {
       const s = D.streak(), i = L.tahap(s.terbaik), sisa = i < 4 ? L.AMBANG[i + 1] - s.kini : 0;
-      const w = gelap ? ['#F2C94C', '#2F5D86', '#2C6B54', '#1F5140'] : ['#FFD764', '#8FBCE6', '#7CC4A0', '#4E9C79'];
-      return { atas: gelap ? '#1C3452' : '#BFDDF6', html: '<div class="isi"><section class="panggung"><button class="ikon" data-a="kembali" aria-label="Kembali">' + G.ikon('back') + '</button><svg aria-hidden="true" viewBox="0 0 412 320" preserveAspectRatio="xMidYMax slice"><g style="--i:0"><circle cx="318" cy="84" r="38" fill="' + w[0] + '"/></g><g style="--i:1"><path d="M0 190C60 130 120 150 170 186S290 130 412 176V330H0z" fill="' + w[1] + '"/></g><g style="--i:2"><path d="M0 236C90 190 160 240 230 222S350 196 412 226V330H0z" fill="' + w[2] + '"/></g><g style="--i:3"><path d="M0 272C80 250 200 262 270 268S370 262 412 254V330H0z" fill="' + w[3] + '"/></g></svg><button class="tokoh" data-a="sapa" aria-label="Sapa ' + TAHAP[i][0].toLowerCase() + '">' + G.tokoh(i, 176) + '</button></section><div class="lapor kaca buram"><h1>' + (s.kini ? s.kini + ' hari tanpa putus' : 'Mulai catat hari ini') + '</h1><p>' + (i < 4 ? 'Catat ' + sisa + ' hari ' + (s.kini ? 'lagi' : 'berturut-turut') + (i ? ' untuk jadi ' + TAHAP[i + 1][0].toLowerCase() : ' sampai telurnya menetas') + '.' : 'Ayammu sudah jadi celengan. Rekor terbaikmu ' + s.terbaik + ' hari.') + '</p></div><div class="blok"><h2 style="margin:8px 0 12px">Tahap pertumbuhan</h2><ol class="tahap">'
+      return { penuh: 1, html: '<div class="isi"><section class="panggung"><button class="ikon" data-a="kembali" aria-label="Kembali">' + G.ikon('back') + '</button><svg aria-hidden="true" viewBox="0 0 412 320" preserveAspectRatio="xMidYMax slice"><g style="--i:0"><circle cx="318" cy="96" r="40" fill="#FFD25E"/></g><g style="--i:1"><path d="M-9 190C60 130 120 150 170 186S290 130 421 176V340H-9z" fill="var(--c2)" fill-opacity=".8"/></g><g style="--i:2"><path d="M-9 236C90 190 160 240 230 222S350 196 421 226V340H-9z" fill="var(--c1)" fill-opacity=".85"/></g><g style="--i:3"><path d="M-9 272C80 250 200 262 270 268S370 262 421 254V340H-9z" fill="var(--c3)" fill-opacity=".92"/></g></svg><button class="tokoh" data-a="sapa" aria-label="Sapa ' + TAHAP[i][0].toLowerCase() + '">' + G.tokoh(i, 176) + '</button></section><div class="lapor kaca"><h1>' + (s.kini ? s.kini + ' hari tanpa putus' : 'Mulai catat hari ini') + '</h1><p>' + (i < 4 ? 'Catat ' + sisa + ' hari ' + (s.kini ? 'lagi' : 'berturut-turut') + (i ? ' untuk jadi ' + TAHAP[i + 1][0].toLowerCase() : ' sampai telurnya menetas') + '.' : 'Ayammu sudah jadi celengan. Rekor terbaikmu ' + s.terbaik + ' hari.') + '</p></div><div class="blok"><div class="kaca" style="padding:16px 14px 16px"><h2 style="margin:0 2px 12px">Tahap pertumbuhan</h2><ol class="tahap">'
         + TAHAP.map((t, k) => '<li class="' + (k > i ? 'kunci' : k === i ? 'kini' : '') + '"' + (k === i ? ' aria-current="step"' : '') + '><span class="petak">' + G.tokoh(k, 46, k > i ? ['#8492A5', '#8492A5'] : null) + '</span><b>' + t[0] + '</b>' + t[1] + '</li>').join('')
-        + '</ol><p style="line-height:1.5">Ayammu tumbuh karena kamu rajin mencatat, bukan karena belanja sedikit. Kalau terlewat sehari, hitungan mulai lagi, tapi tahapnya tidak turun.</p></div></div>' };
+        + '</ol><p style="line-height:1.5">Ayammu tumbuh karena kamu rajin mencatat, bukan karena belanja sedikit. Kalau terlewat sehari, hitungan mulai lagi, tapi tahapnya tidak turun.</p></div></div></div>' };
     },
     pengaturan() {
-      const b = D.budget(), ds = D.dompet(true), p = JSON.parse(N().pengingat()), cad = D.ambil('cadangan_terakhir', ''), tema = D.ambil('tema', 'ikut');
+      const b = D.budget(), ds = D.dompet(true), p = JSON.parse(N().pengingat()), cad = D.ambil('cadangan_terakhir', '');
       const set = (l, v, a, x) => '<button class="set" data-a="' + a + '"' + (x || '') + '><span>' + l + '</span><span>' + v + G.ikon('next', 18) + '</span></button>';
       const saklar = (l, on, a) => '<button class="set" role="switch" aria-checked="' + !!on + '" data-a="' + a + '"><span>' + l + '</span><span class="sakelar"><i></i></span></button>';
       const grup = (t, xs) => '<section class="grup"><h2>' + t + '</h2><div class="kaca">' + xs.join('') + '</div></section>';
-      const T = [['ikut', 'Ikuti HP'], ['terang', 'Terang'], ['gelap', 'Gelap']];
       return { nav: 1, html: kepala('Pengaturan') + '<div class="isi" style="padding-top:8px">'
+        + grup('Tampilan', [set('Wallpaper, warna, dan kaca', namaDinding(), 'buka', ' data-v="tampilan"')])
         + grup('Budget', [set('Budget per periode', b.budget ? rp(b.budget) : 'Belum diisi', 'buka', ' data-v="budget"'), set('Periode mulai', 'Tanggal ' + D.mulaiPeriode(), 'buka', ' data-v="budget"')])
         + grup('Dompet', ds.map((d) => set(esc(d.nama), d.arsip ? 'Diarsipkan' : rp(d.saldo), 'buka', ' data-v="dompet" data-id="' + d.id + '"').replace('class="set"', 'class="set' + (d.arsip ? ' pudar' : '') + '"')).concat([set('Tambah dompet', '', 'buka', ' data-v="dompet"')]))
         + grup('Kategori', [set('Atur kategori', D.nama('kategori').filter((k) => !k.arsip).length + ' aktif', 'buka', ' data-v="kategori"')])
-        + grup('Kebiasaan dan tampilan', [saklar('Ingatkan kalau belum mencatat', p.aktif, 'ingat')].concat(p.aktif ? ['<label class="set"><span>Jam pengingat</span><span class="v">' + p.jam.replace(':', '.') + G.ikon('next', 18) + '</span><input type="time" id="jam" aria-label="Jam pengingat" value="' + p.jam + '"></label>'] : []).concat([saklar('Kunci dengan PIN atau sidik jari HP', N().terkunci(), 'kunci'), '<label class="set"><span>Tema</span><span class="v">' + T.find((x) => x[0] === tema)[1] + G.ikon('next', 18) + '</span><select id="tema" aria-label="Tema">' + pilihan(T, tema) + '</select></label>']))
+        + grup('Kebiasaan dan keamanan', [saklar('Ingatkan kalau belum mencatat', p.aktif, 'ingat')].concat(p.aktif ? ['<label class="set"><span>Jam pengingat</span><span class="v">' + p.jam.replace(':', '.') + G.ikon('next', 18) + '</span><input type="time" id="jam" aria-label="Jam pengingat" value="' + p.jam + '"></label>'] : []).concat([saklar('Kunci dengan PIN atau sidik jari HP', N().terkunci(), 'kunci')]))
         + grup('Data', [set('Cadangkan data', cad ? L.tgl(cad, true) : 'Belum pernah', 'cadangkan'), set('Pulihkan cadangan', '', 'pulihkan'), set('Ekspor CSV untuk Excel', '', 'csv')])
         + '<p class="bantu" style="padding:0 20px 24px">Semua data hanya tersimpan di HP ini. Aplikasi tidak punya izin internet. Versi ' + esc(N().versi()) + '.</p></div>' + nav('pengaturan') };
     },
+    tampilan() {
+      const foto_ = P.wallpaper === 'foto', w = W.WARNA.find((x) => x[0] === P.warna), sendiri = P.warna.startsWith('rona:'), rona = sendiri ? Number(P.warna.slice(5)) : 200;
+      const cek = '<span class="centang">' + G.ikon('cek', 18, 3) + '</span>';
+      const petak = (id, nama) => '<button class="tekan" aria-pressed="' + (P.wallpaper === id) + '" data-a="dinding" data-v="' + id + '"><span class="mini"><span class="wp">' + isiDinding(id) + '</span>' + (id === 'foto' && !foto.url ? G.ikon('foto', 34) : '<span class="keping"></span>') + cek + '</span>' + nama + '</button>';
+      const bola = (id, nama, latar, on) => '<button class="tekan" aria-label="' + nama + '" aria-pressed="' + on + '" data-a="warna" data-v="' + id + '"><span class="bola" style="--b:' + latar + '">' + cek + '</span></button>';
+      const pilah = (id, xs, v) => '<div class="pilah" role="group" aria-label="Mode">' + xs.map((x) => '<button aria-pressed="' + (x[0] === v) + '" data-a="' + id + '" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+      return { html: kepala('Tampilan', 1) + '<div class="isi" style="padding-top:8px">'
+        + '<section class="panel kaca"><div class="atasan"><h2>Wallpaper</h2><span>' + namaDinding() + '</span></div><div class="dinding">' + W.DAFTAR.map((x) => petak(x[0], x[1])).join('') + petak('foto', foto.url ? 'Fotomu' : 'Pilih foto') + '</div>'
+        + (foto_ ? '<label class="geser" style="margin-top:16px">Lembutkan foto<input type="range" id="lembut" min="0" max="100" value="' + P.lembut + '"><small><span>Asli</span><span>Lembut</span></small></label><div class="dua" style="margin-top:12px"><button class="tombol garis kecil" data-a="pilihFoto">Ganti foto</button><button class="tombol garis kecil" data-a="hapusFoto">Hapus foto</button></div><p class="bantu" style="margin-top:10px">Foto disimpan di aplikasi ini saja dan tidak ikut dicadangkan.</p>' : '') + '</section>'
+        + '<section class="panel kaca"><div class="atasan"><h2>Warna</h2><span id="namaWarna">' + (P.warna === 'auto' ? 'Ikuti sisa uang' : sendiri ? 'Rona sendiri' : w ? w[1] : '') + '</span></div><div class="cat-cat">'
+        + bola('auto', 'Ikuti sisa uang', 'conic-gradient(#17704F 0 33%, #6B3FA0 0 66%, #1E5FAE 0)', P.warna === 'auto') + W.WARNA.map((x) => bola(x[0], x[1], W.palet(x[2], x[3])[0], P.warna === x[0])).join('')
+        + bola('rona:' + rona, 'Rona sendiri', 'conic-gradient(#B3402F, #8A6A10, #2C7A3B, #17758C, #4A55B8, #9A3A94, #B3402F)', sendiri) + '</div>'
+        + (sendiri ? '<label class="geser" style="margin-top:14px">Geser untuk memilih rona<input type="range" id="rona" min="0" max="359" value="' + rona + '" style="--lintasan:linear-gradient(90deg,' + [0, 60, 120, 180, 240, 300, 359].map((h) => W.hsl(h, 0.75, 0.55)).join(',') + ')"></label>' : '')
+        + '<p class="bantu" style="margin-top:12px">' + (P.warna === 'auto' ? 'Warna aplikasi berganti sesuai lembar uang yang masih aman dibelanjakan.' : 'Warna tetap, berapa pun sisa jatahmu.') + '</p></section>'
+        + '<section class="panel kaca"><div class="atasan"><h2>Kaca</h2></div><label class="geser">Kebeningan<input type="range" id="bening" min="0" max="100" value="' + P.bening + '"><small><span>Pekat</span><span>Bening</span></small></label>'
+        + '<button class="set" style="padding:8px 0;margin-top:8px" role="switch" aria-checked="' + (P.ringan === '1') + '" data-a="ringan"><span>Mode ringan<small style="display:block;font-weight:400;font-size:14px;color:var(--redup)">Tanpa efek buram, lebih lancar di HP lama</small></span><span class="sakelar"><i></i></span></button></section>'
+        + '<section class="panel kaca"><div class="atasan"><h2>Mode</h2></div>' + pilah('mode', [['ikut', 'Otomatis'], ['terang', 'Terang'], ['gelap', 'Gelap']], P.tema) + '<p class="bantu" style="margin-top:12px">Otomatis mengikuti HP' + (foto_ ? ', atau gelap-terangnya fotomu' : '') + '.</p></section>'
+        + '<div style="padding:0 20px 24px"><button class="tombol garis" data-a="bawaan">Kembalikan tampilan bawaan</button></div></div>' };
+    },
     budget() {
       const b = D.budget();
-      return { html: kepala('Budget', 1) + '<div class="isi"><div class="form">' + formBudget(b.budget || 0, D.mulaiPeriode(), b.awal || 0) + '<div class="ruang"></div><button class="tombol tekan" data-a="simpanBudget">Simpan budget</button></div></div>', sesudah: hitungBudget };
+      return { html: kepala('Budget', 1) + '<div class="isi"><div class="form kaca">' + formBudget(b.budget || 0, D.mulaiPeriode(), b.awal || 0) + '<div class="ruang"></div><button class="tombol tekan" data-a="simpanBudget">Simpan budget</button></div></div>', sesudah: hitungBudget };
     },
     dompet(id) {
       const d = id ? D.dompet(true).find((x) => x.id === Number(id)) : { nama: '', saldo_awal: 0, saldo: 0 };
       const aktif = D.dompet().length;
-      return { html: kepala(id ? 'Ubah dompet' : 'Tambah dompet', 1) + '<div class="isi"><div class="form">' + isian('Nama', '<input id="dnama" maxlength="30" autocomplete="off" placeholder="Misalnya GoPay" value="' + esc(d.nama) + '">') + isianUang('Saldo sekarang', 'dsaldo', Math.max(0, d.saldo)) + (id ? '<p class="bantu">Kalau saldonya tidak cocok dengan aslinya, isi angka yang benar di sini. Riwayat transaksi tidak berubah.</p>' : '')
+      return { html: kepala(id ? 'Ubah dompet' : 'Tambah dompet', 1) + '<div class="isi"><div class="form kaca">' + isian('Nama', '<input id="dnama" maxlength="30" autocomplete="off" placeholder="Misalnya GoPay" value="' + esc(d.nama) + '">') + isianUang('Saldo sekarang', 'dsaldo', Math.max(0, d.saldo)) + (id ? '<p class="bantu">Kalau saldonya tidak cocok dengan aslinya, isi angka yang benar di sini. Riwayat transaksi tidak berubah.</p>' : '')
         + '<p class="galat" id="galat" role="alert"></p><div class="ruang"></div><div><button class="tombol tekan" data-a="simpanDompet" data-id="' + (id || '') + '">Simpan dompet</button>' + (id ? (d.arsip ? '<button class="tombol polos" data-a="arsip" data-v="dompet" data-ya="0" data-id="' + id + '">Aktifkan lagi</button>' : aktif > 1 ? (d.dipakai ? '<button class="tombol polos" data-a="arsip" data-v="dompet" data-ya="1" data-id="' + id + '">Arsipkan dompet</button>' : '<button class="tombol hapus" data-a="buang" data-v="dompet" data-id="' + id + '">Hapus dompet</button>') : '') : '') + '</div></div></div>' };
     },
     kategori() {
@@ -253,7 +294,7 @@
       const k = id ? D.kategori(true).find((x) => x.id === Number(id)) : { nama: '', ikon: 'belanja' };
       if (!S.ikon) S.ikon = k.ikon;
       const nama = S.nama == null ? k.nama : S.nama, aktif = D.kategori().length;
-      return { html: kepala(id ? 'Ubah kategori' : 'Tambah kategori', 1) + '<div class="isi"><div class="form">' + isian('Nama', '<input id="knama" maxlength="24" autocomplete="off" value="' + esc(nama) + '">') + '<div class="tiga" role="group" aria-label="Ikon" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + G.KATEGORI.map((i) => '<button class="kat" aria-label="Ikon ' + i + '" aria-pressed="' + (S.ikon === i) + '" data-a="ikon" data-v="' + i + '">' + G.ikon(i, 26) + '</button>').join('') + '</div>'
+      return { html: kepala(id ? 'Ubah kategori' : 'Tambah kategori', 1) + '<div class="isi"><div class="form kaca">' + isian('Nama', '<input id="knama" maxlength="24" autocomplete="off" value="' + esc(nama) + '">') + '<div class="tiga" role="group" aria-label="Ikon" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + G.KATEGORI.map((i) => '<button class="kat" aria-label="Ikon ' + i + '" aria-pressed="' + (S.ikon === i) + '" data-a="ikon" data-v="' + i + '">' + G.ikon(i, 26) + '</button>').join('') + '</div>'
         + '<p class="galat" id="galat" role="alert"></p><div class="ruang"></div><div><button class="tombol tekan" data-a="simpanKategori" data-id="' + (id || '') + '">Simpan kategori</button>' + (id ? (k.arsip ? '<button class="tombol polos" data-a="arsip" data-v="kategori" data-ya="0" data-id="' + id + '">Aktifkan lagi</button>' : aktif > 1 ? (k.dipakai ? '<button class="tombol polos" data-a="arsip" data-v="kategori" data-ya="1" data-id="' + id + '">Arsipkan kategori</button>' : '<button class="tombol hapus" data-a="buang" data-v="kategori" data-id="' + id + '">Hapus kategori</button>') : '') : '') + '</div></div></div>' };
     }
   };
@@ -290,7 +331,7 @@
   function nadaTambah() { const d = dampak(); return d.sisa == null ? 2000 : d.sisa; }
   function segarTambah() {
     const n = Number(S.a || 0), d = dampak(), b = $('#simpan'), a = $('#angka'), tn = nadaTambah();
-    if (tn !== nada) { suasana(tn); bilah(dasar, dasar); }
+    if (tn !== nada) { suasana(tn); }
     if (a.textContent && a.textContent !== rp(n)) { a.classList.remove('denyut'); void a.offsetWidth; a.classList.add('denyut'); }
     a.textContent = rp(n); a.style.opacity = n ? 1 : 0.62; $('#pesan').textContent = d.teks;
     muat();
@@ -310,7 +351,7 @@
     const t = D.hariIni(), per = L.periode(t, D.mulaiPeriode()), lalu = L.periodeLalu(per, D.mulaiPeriode()), f = S.f;
     const r = D.riwayat({ dari: f.p === 'hari' ? t : f.p === 'ini' ? per.mulai : f.p === 'lalu' ? lalu.mulai : '', sampai: f.p === 'lalu' ? lalu.akhir : f.p === '' ? '' : t, kategori: Number(f.kategori), dompet: Number(f.dompet), cari: f.cari }, f.batas);
     let h = '', hari = '';
-    r.baris.forEach((x) => { if (x.tanggal !== hari) { if (hari) h += '</div>'; hari = x.tanggal; h += '<div class="struk kertas-a"><div class="hari"><h2>' + L.hariTgl(hari) + (L.pecah(hari).y !== L.pecah(t).y ? ' ' + L.pecah(hari).y : '') + '</h2><span>' + rp(r.total[hari] || 0) + '</span></div>'; } h += barisTrx(x); });
+    r.baris.forEach((x) => { if (x.tanggal !== hari) { if (!hari) h += '<div class="struk kaca">'; hari = x.tanggal; h += '<div class="hari"><h2>' + L.hariTgl(hari) + (L.pecah(hari).y !== L.pecah(t).y ? ' ' + L.pecah(hari).y : '') + '</h2><span>' + rp(r.total[hari] || 0) + '</span></div>'; } h += barisTrx(x); });
     if (hari) h += '</div>';
     if (!h) h = '<p class="kosong">' + (D.banyak() ? 'Tidak ada transaksi yang cocok. Coba kata lain atau longgarkan filternya.' : 'Belum ada transaksi. Tekan tombol + untuk mencatat yang pertama.') + '</p>';
     if (r.lagi) h += '<button class="tombol garis kecil" style="margin-top:12px" data-a="lagi">Tampilkan lebih banyak</button>';
@@ -323,7 +364,7 @@
       + '<p class="bantu" style="margin-top:8px">' + (j.besok == null ? 'Besok periode baru dimulai dengan budget penuh.' : 'Kalau hari ini tidak belanja lagi, jatah besok ' + rp(j.besok) + '.') + ' Jatah dibulatkan ke bawah ke Rp500 terdekat.</p><button class="tombol garis" data-a="keBudget">Ubah budget</button>');
   }
   const perluCadangan = () => D.banyak() > 0 && L.selisih(D.ambil('cadangan_terakhir', '') || D.ambil('pakai_sejak', D.hariIni()), D.hariIni()) >= 30;
-  const terapkanTema = () => { const t = D.ambil('tema', 'ikut'); gelap = t === 'gelap' || (t === 'ikut' && N().gelap()); document.documentElement.classList.toggle('gelap', gelap); suasana(nada); };
+  const namaDinding = () => (P.wallpaper === 'foto' ? 'Fotomu' : (W.DAFTAR.find((x) => x[0] === P.wallpaper) || W.DAFTAR[0])[1]);
   // Pengaturan huruf besar di HP tidak terbaca dari CSS, jadi lebar huruf sebenarnya dibandingkan dengan kanvas.
   function ukurHuruf() {
     const e = document.createElement('span'); e.textContent = 'Pengeluaran'; e.style.cssText = 'position:absolute;visibility:hidden;font-family:sans-serif;font-size:100px';
@@ -377,6 +418,19 @@
     },
     arsip(e) { D.arsipkan(e.v, Number(e.id), e.ya === '1'); kembali(); kabar(e.ya === '1' ? 'Diarsipkan. Riwayatnya tetap ada.' : 'Aktif lagi'); },
     buang(e) { D.buang(e.v, Number(e.id)); kembali(); kabar('Dihapus'); },
+    dinding(e) {
+      if (e.v === 'foto' && !foto.url) { AKSI.pilihFoto(); return; }
+      simpanP('wallpaper', e.v); getar(); terapkanTema(); gambar();
+    },
+    pilihFoto() { if (N().pilihFoto) N().pilihFoto(); },
+    hapusFoto() { N().hapusFoto(); foto.url = ''; foto.info = null; simpanP('wallpaper', BAWAAN.wallpaper); terapkanTema(); gambar(); kabar('Foto dihapus dari aplikasi'); },
+    warna(e) { simpanP('warna', e.v); getar(); terapkanTema(); gambar(); },
+    ringan() { simpanP('ringan', P.ringan === '1' ? 0 : 1); terapkanTema(); gambar(); },
+    mode(e) { simpanP('tema', e.v); terapkanTema(); gambar(); },
+    bawaan() {
+      const lama = { ...P }; Object.keys(BAWAAN).forEach((k) => simpanP(k, BAWAAN[k])); terapkanTema(); gambar();
+      kabar('Tampilan bawaan dipasang', () => { Object.keys(lama).forEach((k) => simpanP(k, lama[k])); terapkanTema(); });
+    },
     ingat() { const p = JSON.parse(N().pengingat()); N().aturPengingat(!p.aktif, p.jam); gambar(); },
     kunci() { if (!N().aturKunci(!N().terkunci())) kabar('Aktifkan dulu PIN atau sidik jari di pengaturan HP.'); gambar(); },
     cadangkan() { N().simpanBerkas('cadangan', 'jatah-cadangan-' + D.hariIni() + '.json', 'application/json', D.ekspor()); },
@@ -388,6 +442,8 @@
   document.addEventListener('input', (ev) => {
     const e = ev.target, n = kini().n;
     if (e.classList.contains('uang-input')) { const v = L.angka(e.value); e.value = v ? rp(v) : ''; e.setSelectionRange(e.value.length, e.value.length); }
+    if (e.id === 'bening' || e.id === 'lembut') { P[e.id] = e.value; suasana(nada); pasangDinding(); }
+    if (e.id === 'rona') { P.warna = 'rona:' + e.value; suasana(nada); }
     if (e.id === 'biaya') S.biaya = L.angka(e.value);
     if (e.id === 'catatan' && n === 'tambah') S.catatan = e.value;
     if (e.id === 'cari') { S.f.cari = e.value; S.f.batas = 100; clearTimeout(S.tunda); S.tunda = setTimeout(isiRiwayat, 120); }
@@ -401,10 +457,20 @@
     const F = { fp: 'p', fk: 'kategori', fd: 'dompet' }; if (F[e.id]) { S.f[F[e.id]] = e.value; S.f.batas = 100; isiRiwayat(); $('.isi').scrollTop = 0; }
     if (e.id === 'per') { S.i = Number(e.value); gambar(); }
     if (e.id === 'jam' && e.value) { N().aturPengingat(true, e.value); gambar(); }
-    if (e.id === 'tema') { D.atur('tema', e.value); terapkanTema(); gambar(); }
+    if (e.id === 'bening' || e.id === 'lembut') simpanP(e.id, e.value);
+    if (e.id === 'rona') simpanP('warna', 'rona:' + e.value);
   });
   // Papan angka disembunyikan selama papan ketik HP terbuka supaya isian tidak tertutup.
-  const mengetik = (e) => e.matches('input:not([type=date]):not([type=time])');
+  const mengetik = (e) => e.matches('input:not([type=date]):not([type=time]):not([type=range])');
+  // Kilau pada kaca mengikuti jari.
+  let kacaIni = null;
+  const sorot = (ev) => {
+    const k = P.ringan === '1' ? null : ev.target.closest && ev.target.closest('.kaca'); if (kacaIni && kacaIni !== k) redup();
+    if (!k) return; const b = k.getBoundingClientRect(); k.style.setProperty('--lx', ev.clientX - b.left + 'px'); k.style.setProperty('--ly', ev.clientY - b.top + 'px'); kacaIni = k;
+  };
+  const redup = () => { if (kacaIni) { kacaIni.style.removeProperty('--lx'); kacaIni.style.removeProperty('--ly'); kacaIni = null; } };
+  document.addEventListener('pointerdown', sorot, { passive: true }); document.addEventListener('pointermove', (ev) => { if (ev.buttons) sorot(ev); }, { passive: true });
+  ['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, () => setTimeout(redup, 120), { passive: true }));
   document.addEventListener('focusin', (ev) => { if (mengetik(ev.target)) { document.body.classList.add('ketik'); setTimeout(() => ev.target.scrollIntoView({ block: 'center' }), 250); } });
   document.addEventListener('focusout', () => document.body.classList.remove('ketik'));
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('input')) ev.target.blur(); });
@@ -414,13 +480,21 @@
     mulai() {
       try { D.siap(); } catch (e) { $('#app').innerHTML = '<p class="blok">Data tidak bisa dibuka: ' + esc(e.message) + '</p>'; return; }
       ukurHuruf();
-      terapkanTema(); suasana(20000); tumpuk = [{ n: D.ambil('sudah_mulai', '') ? 'beranda' : 'mulai' }]; gambar(true);
+      terapkanTema(); if (P.wallpaper === 'foto') muatFoto((ok) => { if (!ok) P.wallpaper = BAWAAN.wallpaper; else terapkanTema(); if (!ok) { suasana(nada); pasangDinding(); } if (kini().n === 'tampilan') gambar(); });
+      tumpuk = [{ n: D.ambil('sudah_mulai', '') ? 'beranda' : 'mulai' }]; gambar(true);
     },
     kembali,
+    // Tinggi bilah status dan bilah navigasi HP, dalam piksel CSS.
+    tepi(atas, bawah) { const st = document.documentElement.style; st.setProperty('--at', atas + 'px'); st.setProperty('--ab', bawah + 'px'); },
     // Dipanggil saat aplikasi dibuka lagi: hari bisa sudah berganti.
-    lanjut() { terapkanTema(); const n = kini().n; if (n === 'beranda' || n === 'laporan' || n === 'karakter' || n === 'pengaturan') gambar(); else if (n === 'tambah') { S.r = null; segarTambah(); } },
+    lanjut() { terapkanTema(); const n = kini().n; if (n === 'beranda' || n === 'laporan' || n === 'karakter' || n === 'pengaturan' || n === 'tampilan') gambar(); else if (n === 'tambah') { S.r = null; segarTambah(); } },
     izinDitolak() { kabar('Izinkan notifikasi Jatah di pengaturan HP supaya pengingat bisa muncul.'); gambar(); },
     berkas(jenis, ok) {
+      if (jenis === 'foto') {
+        if (!ok) { kabar('Foto tidak jadi diganti'); return; }
+        muatFoto((bisa) => { if (!bisa) { kabar('Foto ini tidak bisa dibuka. Coba foto lain.'); return; } dinding = ''; simpanP('wallpaper', 'foto'); terapkanTema(); gambar(); kabar('Wallpaper diganti'); });
+        return;
+      }
       if (jenis === 'cadangan' && ok) { D.atur('cadangan_terakhir', D.hariIni()); gambar(); }
       if (jenis === 'cadangan' || jenis === 'csv') { kabar(ok ? 'Berkas tersimpan' : 'Berkas tidak jadi disimpan'); return; }
       if (!ok) { kabar('Tidak ada berkas yang dibuka'); return; }

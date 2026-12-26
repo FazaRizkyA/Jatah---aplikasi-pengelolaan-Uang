@@ -22,6 +22,8 @@
     return '<svg aria-hidden="true" width="' + lebar + '" height="' + Math.round(lebar * baris.length / 16) + '" viewBox="0 0 16 ' + baris.length + '" shape-rendering="crispEdges">' + Object.keys(jalur).map((w) => '<path fill="' + w + '" d="' + jalur[w] + '"/>').join('') + '</svg>';
   }
   const IKON = {
+    cek: '<path d="M5 12.5l4.500 4.500L19 7"/>',
+    foto: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.500" cy="10" r="1.500"/><path d="M4 17l5-4 3 2 4-4 5 4"/>',
     kalender: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
     home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
     list: '<path d="M5 6h14M5 12h14M5 18h9"/>',

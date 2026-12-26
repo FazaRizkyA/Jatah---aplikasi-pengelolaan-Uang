@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 M=app/src/main; B=build-rakit; JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
-KODE=2; NAMA=1.1.0
+KODE=3; NAMA=1.2.0
 rm -rf $B; mkdir -p $B/gen $B/kelas
 [ -f kunci-uji.jks ] || { echo 'kunci-uji.jks belum ada, lihat README'; exit 1; }
 # Gradle memakai namespace, aapt lama butuh atribut package
